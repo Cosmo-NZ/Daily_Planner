@@ -150,9 +150,23 @@
     border-radius: 1.5px;
   }
   .pv-months span.on { background: var(--pastel-blue); color: var(--navy); }
+  /* month tabs moved out of the top row (preview scale: 1 pt ≈ 0.59 px) */
+  .pv-page { position: relative; }
+  .pv-page.tabs-bottom .pv-months { position: absolute; left: 12px; right: 12px; bottom: 10px; margin: 0; }
+  .pv-page.tabs-left  { padding-left: 23px; }
+  .pv-page.tabs-right { padding-right: 23px; }
+  .pv-page.tabs-left .pv-months, .pv-page.tabs-right .pv-months {
+    position: absolute; top: 10px; bottom: 21px; width: 14px; margin: 0; flex-direction: column; gap: 1px;
+  }
+  .pv-page.tabs-left .pv-months  { left: 5px; }
+  .pv-page.tabs-right .pv-months { right: 5px; }
+  .pv-page.tabs-left .pv-months span, .pv-page.tabs-right .pv-months span {
+    display: flex; align-items: center; justify-content: center; padding: 0; letter-spacing: 0.3px; font-size: 4.5px;
+  }
   .pv-titlerow { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
   .pv-title { font-weight: 700; font-size: 9.5px; letter-spacing: 1.2px; }
-  .pv-nav { display: flex; gap: 2px; }
+  .pv-nav { display: flex; gap: 2px; align-items: center; }
+  .pv-week { color: var(--text-muted); font-weight: 700; font-size: 4.7px; letter-spacing: 0.7px; margin: 0 3px; }
   .pv-nav i { width: 16px; height: 8px; border: 0.7px solid var(--navy); border-radius: 1.5px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 5px; }
   .pv-weekrow { display: flex; align-items: flex-start; gap: 4px; margin-bottom: 8px; }
   .pv-day { text-align: center; color: var(--text-muted); }
@@ -231,6 +245,19 @@
         <label for="pageShape">Page Shape</label>
         <select id="pageShape"></select>
         <p class="field-hint" id="pageShapeHint"></p>
+      </div>
+      <div class="field">
+        <label for="tabPosition">Month Tabs</label>
+        <select id="tabPosition">
+          <option value="top" selected>Top</option>
+          <option value="bottom">Bottom</option>
+          <option value="left">Left side</option>
+          <option value="right">Right side</option>
+        </select>
+      </div>
+      <div class="field check">
+        <input type="checkbox" id="weekNumber">
+        <label for="weekNumber" style="margin:0; text-transform:none; font-size:14px; letter-spacing:0; color:var(--navy); font-weight:400;">Show the week number next to the week arrows</label>
       </div>
     </div>
 
@@ -332,6 +359,21 @@ const PAGE_SHAPES = {
              desc: 'For Samsung Galaxy Tab and other Android tablets.' }
 };
 const DEFAULT_SHAPE = '3x4';
+
+// Month tabs: a 20 pt row at the top (the default) or bottom, or a column of tall tabs inside
+// the left or right margin. When they leave the top, everything else moves up into the space.
+const TAB_POSITIONS = ['top', 'bottom', 'left', 'right'];
+const TAB_Y = 14, TAB_H = 20, TAB_GAP = 12;   // top row: y, height, and space below it
+const SIDE_W = 24, SIDE_INSET = 8;            // side column: width, and distance from the page edge
+let TABS = 'top';     // tab position for the current build; set in setTabLayout()
+let DY = 0;           // vertical shift for everything below the tabs
+let BOT = PH - M;     // lowest point for page content (kept clear of bottom tabs)
+function setTabLayout(tabPosition) {
+  TABS = TAB_POSITIONS.includes(tabPosition) ? tabPosition : 'top';
+  DY = TABS === 'top' ? 0 : -(TAB_H + TAB_GAP);
+  const extraBottom = TABS === 'bottom' ? Math.max(0, TAB_Y + TAB_H + TAB_GAP - M) : 0;
+  BOT = PH - M - extraBottom;
+}
 const ptToIn = pt => String(+(pt / 72).toFixed(2));   // 540 → "7.5", 720 → "10", 763.7 → "10.61"
 
 /* ============================== form helpers ============================== */
@@ -442,7 +484,9 @@ function readOptions() {
     interval: parseInt(document.getElementById('interval').value, 10),
     notesPages: parseInt(document.getElementById('notesPages').value, 10),
     cover: document.getElementById('coverPage').checked,
-    font: document.getElementById('fontChoice').value || DEFAULT_FONT
+    font: document.getElementById('fontChoice').value || DEFAULT_FONT,
+    tabPosition: TAB_POSITIONS.includes(document.getElementById('tabPosition').value) ? document.getElementById('tabPosition').value : 'top',
+    weekNumber: document.getElementById('weekNumber').checked
   };
 }
 
@@ -464,6 +508,20 @@ function startOfWeek(d, weekStart) {
   const diff = (d.getDay() - weekStart + 7) % 7;
   r.setDate(d.getDate() - diff);
   return r;
+}
+// Week of the year. Monday start: ISO 8601 (week 1 holds the year's first Thursday, so
+// 1 January can fall in week 52 or 53 of the year before). Sunday start: week 1 is the
+// week containing 1 January. Counted in whole UTC days so daylight saving can't shift it.
+function weekNumber(d, weekStart) {
+  const day = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5;
+  if (weekStart === 1) {
+    const dow = (d.getDay() + 6) % 7;                      // Monday = 0
+    const thursday = day - dow + 3;
+    const year = new Date(thursday * 864e5).getUTCFullYear();
+    return Math.floor((thursday - Date.UTC(year, 0, 1) / 864e5) / 7) + 1;
+  }
+  const week1Start = Date.UTC(d.getFullYear(), 0, 1) / 864e5 - new Date(d.getFullYear(), 0, 1).getDay();
+  return Math.floor((day - week1Start) / 7) + 1;
 }
 
 /* ============================== page estimate ============================== */
@@ -502,7 +560,21 @@ function triangle(doc, cx, cy, size, dir, color) {
 }
 
 function drawMonthTabs(doc, monthIdx, monthPage) {
-  const tabW = CW / 12, tabH = 20, y = 14;
+  if (TABS === 'left' || TABS === 'right') {
+    // A column from the top of the header down to the bottom margin, in the outer margin.
+    const x = TABS === 'left' ? SIDE_INSET : PW - SIDE_INSET - SIDE_W;
+    const top = TAB_Y, tabH = (PH - TAB_Y - M) / 12;
+    for (let i = 0; i < 12; i++) {
+      const y = top + i * tabH;
+      doc.setFillColor(i === monthIdx ? HILITE : TAB_IDLE);
+      doc.roundedRect(x, y + 0.75, SIDE_W, tabH - 1.5, 3, 3, 'F');
+      capsText(doc, MONTHS_ABBR[i], x + SIDE_W / 2, y + tabH / 2 + 3, 7.5,
+        { color: i === monthIdx ? NAVY : TEXT_MUTED, align: 'center', charSpace: 0.7 });
+      doc.link(x, y, SIDE_W, tabH, { pageNumber: monthPage[i] });
+    }
+    return;
+  }
+  const tabW = CW / 12, tabH = TAB_H, y = TABS === 'bottom' ? PH - TAB_Y - TAB_H : TAB_Y;
   for (let i = 0; i < 12; i++) {
     const x = CL + i * tabW;
     doc.setFillColor(i === monthIdx ? HILITE : TAB_IDLE);
@@ -516,7 +588,7 @@ function drawMonthTabs(doc, monthIdx, monthPage) {
 // ◀ ▶ buttons in the header (right edge, or left edge for left-handed users).
 // A null/undefined page leaves that button unlinked.
 function drawNavButtons(doc, LH, prevPg, nextPg) {
-  const navY = 46, navW = 36, navH = 18;
+  const navY = 46 + DY, navW = 36, navH = 18;
   const navX1 = LH ? CL : CR - navW * 2 - 4;
   const navX2 = navX1 + navW + 4;
   doc.setDrawColor(NAVY); doc.setLineWidth(0.8);
@@ -536,11 +608,11 @@ function drawMonthPage(doc, ctx) {
   // ◀ previous month (January's goes to the cover, if there is one) / next month ▶
   drawNavButtons(doc, LH, month > 0 ? monthPage[month - 1] : (o.cover ? 1 : null),
                           month < 11 ? monthPage[month + 1] : null);
-  capsText(doc, MONTHS[month] + ' ' + o.year, LH ? CR : CL, 60, 14.5, { charSpace: 1.8, align: LH ? 'right' : 'left' });
+  capsText(doc, MONTHS[month] + ' ' + o.year, LH ? CR : CL, 60 + DY, 14.5, { charSpace: 1.8, align: LH ? 'right' : 'left' });
 
   // weekday header, honouring the Monday/Sunday start
   const gap = 4, cellW = (CW - 6 * gap) / 7, cellH = 58 * PH / 720;   // taller shapes get taller boxes
-  const headY = 96, gridTop = 104;
+  const headY = 96 + DY, gridTop = 104 + DY;
   for (let c = 0; c < 7; c++) {
     capsText(doc, DAYS_ABBR[(o.weekStart + c) % 7], CL + c * (cellW + gap) + cellW / 2, headY, 6.5,
       { color: TEXT_MUTED, align: 'center', charSpace: 1 });
@@ -570,7 +642,7 @@ function drawMonthPage(doc, ctx) {
   doc.setDrawColor(NAVY); doc.setLineWidth(0.9);
   doc.line(CL, notesTop + 5, CR, notesTop + 5);
   doc.setDrawColor(LINE_LIGHT); doc.setLineWidth(0.6);
-  for (let y = notesTop + 5 + 24; y <= PH - M; y += 24) doc.line(CL, y, CR, y);
+  for (let y = notesTop + 5 + 24; y <= BOT; y += 24) doc.line(CL, y, CR, y);
 }
 
 function drawDayHeader(doc, ctx) {
@@ -587,12 +659,18 @@ function drawDayHeader(doc, ctx) {
   const nextPg = pageOf[dateKey(next)] || pageOf[dateKey(new Date(date.getFullYear(), 11, 31))];
   drawNavButtons(doc, LH, prevPg, nextPg);
 
+  // week of the year, beside the arrows (on the title's side of them)
+  if (o.weekNumber) {
+    capsText(doc, 'WEEK ' + String(weekNumber(date, o.weekStart)).padStart(2, '0'), LH ? 120 : 420, 58 + DY, 8,
+      { color: TEXT_MUTED, charSpace: 1.2, align: LH ? 'left' : 'right' });
+  }
+
   // title
   const title = DAYS_FULL[date.getDay()] + ' ' + String(date.getDate()).padStart(2, '0') + ' | ' + MONTHS[date.getMonth()];
-  capsText(doc, title, LH ? CR : CL, 60, 14.5, { charSpace: 1.8, align: LH ? 'right' : 'left' });
+  capsText(doc, title, LH ? CR : CL, 60 + DY, 14.5, { charSpace: 1.8, align: LH ? 'right' : 'left' });
 
   // week strip (aligned to the outer margin; mirrored for left-handed users)
-  const wy = 80, cellW = 34, gap = 4;
+  const wy = 80 + DY, cellW = 34, gap = 4;
   const stripW = 7 * cellW + 6 * gap;
   const stripX = LH ? CR - stripW : CL;
   const ws = startOfWeek(date, o.weekStart);
@@ -643,7 +721,7 @@ function drawDayHeader(doc, ctx) {
 }
 
 function drawPlanBody(doc, o) {
-  const top = 132, bodyTop = 152, bottom = PH - M;
+  const top = 132 + DY, bodyTop = 152 + DY, bottom = BOT;
   const colGap = 16;
   const tasksW = 200, schedW = CW - tasksW - colGap;
   const tasksX = o.leftHanded ? CR - tasksW : CL;
@@ -699,7 +777,7 @@ function drawPlanBody(doc, o) {
 }
 
 function drawNotesBody(doc) {
-  const top = 138, bottom = PH - M, step = 24;
+  const top = 138 + DY, bottom = BOT, step = 24;
   doc.setDrawColor(LINE_LIGHT); doc.setLineWidth(0.6);
   for (let y = top + step; y <= bottom; y += step) {
     doc.line(CL, y, CR, y);
@@ -774,6 +852,7 @@ function buildPdf(o, onProgress) {
     try {
       const { jsPDF } = window.jspdf;
       PH = (PAGE_SHAPES[o.pageShape] || PAGE_SHAPES[DEFAULT_SHAPE]).height;
+      setTabLayout(o.tabPosition);
       const doc = new jsPDF({ unit: 'pt', format: [PW, PH], compress: true });
 
       // Embed the chosen font and use it for every label; fall back to Helvetica on any failure.
@@ -880,7 +959,11 @@ function renderPreview() {
   pv.style.fontFamily = (PDF_FONTS[o.font] || PDF_FONTS[DEFAULT_FONT]).stack;  // WYSIWYG with chosen font
   // Match the chosen page shape: the preview is 318 px wide, and extra height goes to the body.
   const shape = PAGE_SHAPES[o.pageShape];
-  const pvH = 318 * shape.height / PW, extra = pvH - 424;
+  pv.className = 'pv-page tabs-' + o.tabPosition;
+  // Moving the tabs off the top gives the body more height, as in the PDF (32 pt, or 22 pt
+  // with the tabs along the bottom).
+  const tabGain = { top: 0, bottom: 13, left: 19, right: 19 }[o.tabPosition];
+  const pvH = 318 * shape.height / PW, extra = pvH - 424 + tabGain;
   pv.style.height = pvH.toFixed(1) + 'px';
   updateShapeHint();
   const sample = new Date(o.year, 0, 1);
@@ -890,7 +973,10 @@ function renderPreview() {
     '<span class="' + (i === 0 ? 'on' : '') + '">' + m + '</span>').join('') + '</div>';
 
   const title = DAYS_FULL[sample.getDay()] + ' 01 | JANUARY';
-  const nav = '<div class="pv-nav"><i>&#9665;</i><i>&#9655;</i></div>';
+  const week = o.weekNumber
+    ? '<span class="pv-week">WEEK ' + String(weekNumber(sample, o.weekStart)).padStart(2, '0') + '</span>' : '';
+  const arrows = '<i>&#9665;</i><i>&#9655;</i>';
+  const nav = '<div class="pv-nav">' + (o.leftHanded ? arrows + week : week + arrows) + '</div>';
   const titleRow = '<div class="pv-titlerow">' +
     (o.leftHanded ? nav + '<span class="pv-title">' + title + '</span>'
                   : '<span class="pv-title">' + title + '</span>' + nav) + '</div>';

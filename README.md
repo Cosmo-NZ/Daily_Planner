@@ -21,6 +21,8 @@ Everything runs in your browser: no install, no account, and nothing is uploaded
 | Handedness | Right or left (left mirrors the navigation to the other side) |
 | Planner font | PT Sans (default), Inter, Atkinson Hyperlegible, Bitter, PT Serif |
 | Page shape | 3:4 (default), A4 shape or 16:10, to suit your device (see below) |
+| Month tabs | Top (default), bottom, left side or right side |
+| Week number | Optional "WEEK 07" label beside the week arrows |
 | Schedule from / to | 06:00 to 20:00 in 30-minute steps (default 08:30 to 17:00) |
 | Interval | 30 or 60 minutes per schedule row |
 | Daily notes pages | 1, 2 or 3 per day |
@@ -47,10 +49,14 @@ The 3:4 shape also prints well on US Letter paper.
 
 ### Navigation
 
-- **Month tabs** at the top of every page open that month's calendar page.
+- **Month tabs** open that month's calendar page. They run along the top of every page by default; you can move them to the bottom, or down the left or right side as a column of tall tabs inside the page margin. When they leave the top, the rest of the page moves up and the extra space goes to writing room.
 - **Day buttons** under each day's title jump to the other days of that week.
 - **◀ ▶ arrows** step a week on day pages and a month on calendar pages.
 - **Daily Plan ⇄ Daily Notes** buttons switch between a day's pages, and numbered tabs pick a notes page.
+
+### Week number
+
+If you turn it on, every Daily Plan and Daily Notes page shows its week of the year beside the ◀ ▶ arrows. With a Monday start it uses ISO 8601 week numbers, so 1 January can fall in week 52 or 53 of the previous year. With a Sunday start, week 1 is the week containing 1 January.
 
 With the default settings a 2026 planner is 1,108 pages.
 
