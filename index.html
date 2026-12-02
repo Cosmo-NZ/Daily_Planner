@@ -177,8 +177,8 @@
   .pv-body { display: flex; gap: 10px; height: 300px; }
   .pv-col { flex: 1; }
   .pv-col h4 { font-size: 6.5px; letter-spacing: 1.2px; border-bottom: 0.8px solid var(--navy); padding-bottom: 2.5px; margin-bottom: 4px; font-weight: 700; }
-  .pv-task { display: flex; align-items: flex-end; gap: 3px; height: 12.2px; border-bottom: 0.6px solid var(--line-light); }
-  .pv-task i { width: 5px; height: 5px; border: 0.7px solid var(--navy); margin-bottom: 1px; }
+  .pv-task { display: flex; align-items: center; gap: 3px; height: 12.2px; border-bottom: 0.6px solid var(--line-light); }
+  .pv-task i { width: 5px; height: 5px; border: 0.7px solid var(--navy); }
   .pv-slot { border-top: 0.6px solid var(--line-light); color: var(--text-muted); letter-spacing: 0.6px; padding-top: 1px; font-size: 5px; }
   .pv-rem { margin-top: 6px; }
   .pv-rem h4 { font-size: 6.5px; letter-spacing: 1.2px; font-weight: 700; margin-bottom: 3px; }
@@ -737,7 +737,7 @@ function drawPlanBody(doc, o) {
   doc.setLineWidth(0.6);
   for (let y = bodyTop + step; y <= taskBottom; y += step) {
     doc.setDrawColor(NAVY); doc.setLineWidth(0.7);
-    doc.rect(tasksX, y - 10, 10, 10);
+    doc.rect(tasksX, y - step / 2 - 5, 10, 10);   // centred in its row
     doc.setDrawColor(LINE_LIGHT); doc.setLineWidth(0.6);
     doc.line(tasksX + 15, y, tasksX + tasksW, y);
   }
