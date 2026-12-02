@@ -15,7 +15,7 @@ Everything runs in your browser: no install, no account, and nothing is uploaded
 
 | Setting | Options |
 |---|---|
-| Document name | Shown on the cover and used in the file name |
+| Document name | Shown on the cover (long names wrap onto up to three lines) and used in the file name |
 | Calendar year | 2026 to 2035 |
 | Week start | Monday or Sunday |
 | Handedness | Right or left (left mirrors the navigation to the other side) |
