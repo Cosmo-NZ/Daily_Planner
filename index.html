@@ -784,11 +784,42 @@ function drawNotesBody(doc) {
   }
 }
 
+// Fits the cover's planner name inside maxW. It is drawn at 30 pt on one line if it fits,
+// otherwise wrapped at spaces onto up to 3 lines. If a single word is still too wide, the size
+// steps down to 16 pt. As a last resort the third line ends in "…".
+function coverTitleLines(doc, name, maxW, size = 30, charSpace = 4, maxLines = 3, minSize = 16) {
+  const width = (s, sz, cs) => { doc.setFont(PDF_FONT, 'bold'); doc.setFontSize(sz); return doc.getTextWidth(s) + cs * Math.max(0, s.length - 1); };
+  const wrap = (sz, cs) => {
+    const lines = [];
+    for (const word of name.split(/\s+/).filter(Boolean)) {
+      const next = lines.length ? lines[lines.length - 1] + ' ' + word : word;
+      if (lines.length && width(next, sz, cs) <= maxW) lines[lines.length - 1] = next;
+      else lines.push(word);
+    }
+    return lines.length ? lines : [''];
+  };
+  for (let sz = size; sz >= minSize; sz -= 0.5) {
+    const cs = charSpace * sz / size;   // letter spacing shrinks with the text
+    const lines = wrap(sz, cs);
+    if (lines.length <= maxLines && lines.every(l => width(l, sz, cs) <= maxW)) return { lines, size: sz, charSpace: cs, lineHeight: 36 * sz / size };
+  }
+  const cs = charSpace * minSize / size;
+  const lines = wrap(minSize, cs).slice(0, maxLines);
+  const cut = s => { while (s.length > 1 && width(s.trimEnd() + '…', minSize, cs) > maxW) s = s.slice(0, -1); return s.trimEnd() + '…'; };
+  const all = wrap(minSize, cs);
+  lines.forEach((l, i) => { if (width(l, minSize, cs) > maxW) lines[i] = cut(l); });
+  if (all.length > maxLines) lines[maxLines - 1] = cut(lines[maxLines - 1].replace(/…$/, ''));
+  return { lines, size: minSize, charSpace: cs, lineHeight: 36 * minSize / size };
+}
+
 function drawCover(doc, o, monthPage) {
   doc.setFillColor(COVER_BG);
   doc.rect(0, 0, PW, PH, 'F');
   const dy = (PH - 720) / 2;   // keep the layout vertically centred on taller page shapes
-  capsText(doc, o.name.toUpperCase(), PW / 2, 240 + dy, 30, { charSpace: 4, align: 'center' });
+  // A long name wraps onto extra lines above, so the divider and month grid don't move
+  const title = coverTitleLines(doc, o.name.toUpperCase(), PW - 72);
+  title.lines.forEach((line, i) => capsText(doc, line, PW / 2, 240 + dy - (title.lines.length - 1 - i) * title.lineHeight,
+    title.size, { charSpace: title.charSpace, align: 'center' }));
   doc.setDrawColor('#9fbedd'); doc.setLineWidth(2.5);
   doc.line(PW / 2 - 26, 258 + dy, PW / 2 + 26, 258 + dy);
   capsText(doc, o.year + ' DAILY PLANNER', PW / 2, 284 + dy, 11, { color: TEXT_MUTED, charSpace: 2.4, align: 'center' });
